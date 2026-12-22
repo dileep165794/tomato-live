@@ -102,14 +102,19 @@ class LlmClientTest {
     }
 
     @Test
-    void retriesWithoutThinkingSettingWhenTheApiRejectsIt() throws Exception {
+    void retriesWithoutThinkingSettingWhenTheApiRejectsItAndRemembersIt() throws Exception {
         responder = (body, n) -> body.has("generationConfig") ? 400 : 200;
-        String answer = client(5, 10, "low").answer("q", List.of("get_order_details"), TOOLS);
+        LlmClient client = client(5, 10, "low");
+        assertEquals("Your order is READY.", client.answer("q", List.of("get_order_details"), TOOLS));
 
-        assertEquals("Your order is READY.", answer);
         assertTrue(bodies.get(0).has("generationConfig"));
         assertFalse(bodies.get(1).has("generationConfig"), "the retry and later turns omit the setting");
         assertFalse(bodies.get(2).has("generationConfig"));
+
+        int before = bodies.size();
+        assertEquals("Your order is READY.", client.answer("again", List.of("get_order_details"), TOOLS));
+        assertFalse(bodies.get(before).has("generationConfig"), "a later answer does not try the setting again");
+        assertEquals(before + 2, bodies.size(), "no wasted request");
     }
 
     @Test

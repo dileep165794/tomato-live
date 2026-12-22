@@ -7,7 +7,8 @@ public final class RedisKeys {
     public static final String RIDERS_HEARTBEAT = "riders:heartbeat";
     public static final String DISPATCH_QUEUE = "dispatch:queue";
     public static final String DISPATCH_RETRY = "dispatch:retry";
-    public static final String DISPATCH_WAITING = "dispatch:waiting";
+    // A sorted set scored by the time the order first started waiting, so old orders can be left out of demand.
+    public static final String DISPATCH_WAITING = "dispatch:waiting-by-time";
     public static final String DISPATCH_ATTEMPTS = "dispatch:attempts";
     public static final String TRACK_PREFIX = "order:track:";
 

@@ -22,8 +22,12 @@ public class DispatchQueue {
         this.promoteRetriesScript = promoteRetriesScript;
     }
 
+    /** Only orders that started waiting recently count as demand; older ones are stuck, not surging. */
+    static final java.time.Duration DEMAND_WINDOW = java.time.Duration.ofMinutes(10);
+
     public void enqueue(UUID orderId) {
-        redis.opsForSet().add(RedisKeys.DISPATCH_WAITING, orderId.toString());
+        // Keeps the first time the order started waiting, even if it is queued again after an expired offer.
+        redis.opsForZSet().addIfAbsent(RedisKeys.DISPATCH_WAITING, orderId.toString(), System.currentTimeMillis());
         redis.opsForList().leftPush(RedisKeys.DISPATCH_QUEUE, orderId.toString());
     }
 
@@ -59,12 +63,21 @@ public class DispatchQueue {
 
     /** The order no longer needs a rider. */
     public void done(UUID orderId) {
-        redis.opsForSet().remove(RedisKeys.DISPATCH_WAITING, orderId.toString());
+        redis.opsForZSet().remove(RedisKeys.DISPATCH_WAITING, orderId.toString());
         redis.opsForZSet().remove(RedisKeys.DISPATCH_RETRY, orderId.toString());
         resetAttempts(orderId);
     }
 
-    public long waitingCount() { return orZero(redis.opsForSet().size(RedisKeys.DISPATCH_WAITING)); }
+    public long waitingCount() {
+        double since = System.currentTimeMillis() - DEMAND_WINDOW.toMillis();
+        return orZero(redis.opsForZSet().count(RedisKeys.DISPATCH_WAITING, since, Double.POSITIVE_INFINITY));
+    }
+
+    /** Forgets orders that have waited longer than the give-up time, so the set cannot grow forever. */
+    public void trimWaiting(java.time.Duration olderThan) {
+        redis.opsForZSet().removeRangeByScore(RedisKeys.DISPATCH_WAITING, Double.NEGATIVE_INFINITY,
+                System.currentTimeMillis() - olderThan.toMillis());
+    }
     public long queueDepth() { return orZero(redis.opsForList().size(RedisKeys.DISPATCH_QUEUE)); }
     public long retryDepth() { return orZero(redis.opsForZSet().zCard(RedisKeys.DISPATCH_RETRY)); }
 

@@ -135,4 +135,24 @@ class BatchingAndAdminTest extends ApiHarness {
                     "near", Map.of("lat", -84.9, "lng", -179.99), "rider_capacity", 2)), 200);
         }
     }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    com.tomatolive.dispatch.DispatchQueue queue;
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.data.redis.core.StringRedisTemplate redis;
+
+    @Test
+    void onlyRecentlyWaitingOrdersCountAsDemand() {
+        long before = queue.waitingCount();
+        String old = UUID.randomUUID().toString();
+        String fresh = UUID.randomUUID().toString();
+        long now = System.currentTimeMillis();
+        redis.opsForZSet().add("dispatch:waiting-by-time", old, now - 3_600_000); // an hour ago
+        redis.opsForZSet().add("dispatch:waiting-by-time", fresh, now);
+        try {
+            assertEquals(before + 1, queue.waitingCount());
+        } finally {
+            redis.opsForZSet().remove("dispatch:waiting-by-time", old, fresh);
+        }
+    }
 }

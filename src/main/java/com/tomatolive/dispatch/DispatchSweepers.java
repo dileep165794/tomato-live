@@ -49,6 +49,7 @@ public class DispatchSweepers {
     /** Repairs entries lost to a crash or Redis restart. Duplicates are harmless because dispatch is idempotent. */
     @Scheduled(fixedDelay = 15000, initialDelay = 5000)
     void reconcile() {
+        queue.trimWaiting(java.time.Duration.ofMinutes(maxWaitMinutes));
         for (UUID orderId : orders.findUnofferedReadyOrders(maxWaitMinutes)) {
             if (!queue.awaitingRetry(orderId)) {
                 queue.enqueue(orderId);

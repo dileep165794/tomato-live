@@ -65,6 +65,9 @@ app:
     api-key: ${LLM_API_KEY:}
     model: ${LLM_MODEL:}
     base-url: ${LLM_BASE_URL:}
+    timeout-seconds: ${LLM_TIMEOUT_SECONDS:15}
+    deadline-seconds: ${LLM_DEADLINE_SECONDS:22}
+    thinking-level: ${LLM_THINKING_LEVEL:low}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}
     default-per-minute: ${RATE_LIMIT_PER_MINUTE:3000}

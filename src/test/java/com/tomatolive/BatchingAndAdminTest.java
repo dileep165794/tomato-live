@@ -155,4 +155,16 @@ class BatchingAndAdminTest extends ApiHarness {
             redis.opsForZSet().remove("dispatch:waiting-by-time", old, fresh);
         }
     }
+
+    @Test
+    void supportAnswerSaysWhyItIsNotFromTheModel() {
+        Actors a = actors(Area.random(), 0, 2);
+        String orderId = newOrder(a);
+        Response r = post("/api/support/ask", a.customer().token(),
+                Map.of("order_id", orderId, "question", "where is my order?"));
+        check(r, 200);
+        assertEquals("deterministic", r.body().path("source").asText());
+        assertEquals("not_configured", r.body().path("fallback_reason").asText());
+        assertEquals("PLACED", r.body().path("status").asText());
+    }
 }

@@ -164,7 +164,7 @@ Redis Cluster.
 | Admin token | Set `ADMIN_SECRET` (16+ characters), then `POST /api/auth/admin-token` with header `X-Admin-Secret`. Disabled when unset. |
 | `/api/metrics/dispatch` | Public, aggregate numbers only. |
 | Rate limits | 3000/min per user (IP if anonymous), set by `RATE_LIMIT_PER_MINUTE`; location and webhook 1200/min. |
-| LLM | Provider chosen by key prefix (`sk-ant-` Anthropic, `sk-` OpenAI, otherwise Gemini). Override the model with `LLM_MODEL`. Any failure falls back to the deterministic answer. |
+| LLM | Provider chosen by key prefix (`sk-ant-` Anthropic, `sk-` OpenAI, otherwise Gemini). Override the model with `LLM_MODEL`. Gemini is asked for `low` thinking (`LLM_THINKING_LEVEL`, blank to turn off; retried without it if the API rejects the setting). Each call waits at most `LLM_TIMEOUT_SECONDS` (15) and the whole answer at most `LLM_DEADLINE_SECONDS` (22). Any failure falls back to the deterministic answer, and the response then carries a short `fallback_reason` (`not_configured`, `timeout`, `http_429`, `network`, `no_tool_call`, `contradicts_status`...) with no key or upstream text. |
 
 ## Before production
 

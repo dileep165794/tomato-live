@@ -8,6 +8,7 @@ import com.tomatolive.orders.Order;
 import com.tomatolive.orders.OrderEvent;
 import com.tomatolive.orders.OrderEventRepository;
 import com.tomatolive.orders.OrderRepository;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -34,8 +35,13 @@ public class SupportService {
         this.llm = llm;
     }
 
+    /**
+     * fallbackReason is set only when the rule-based answer was used instead of the model, and is a short
+     * code (not_configured, timeout, http_429, ...) that never carries the key or upstream text.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     public record SupportAnswer(UUID orderId, String status, DelayClassification classification,
-                                String answer, String source, List<String> toolsUsed) {}
+                                String answer, String source, List<String> toolsUsed, String fallbackReason) {}
 
     // Not @Transactional: a slow LLM call must not hold a database connection.
     public SupportAnswer ask(AuthUser user, UUID orderId, String question) {
@@ -45,6 +51,7 @@ public class SupportService {
         }
         DelayClassification classification = classify(order);
 
+        String fallbackReason = "not_configured";
         if (llm.enabled()) {
             try {
                 String prompt = "Question about order " + orderId + ": " + question
@@ -54,22 +61,30 @@ public class SupportService {
                     used.add(name);
                     return run(name, order);
                 });
-                if (!used.isEmpty() && AnswerGuard.contradicts(answer, order.getStatus())) {
+                if (used.isEmpty()) {
+                    fallbackReason = "no_tool_call";
+                    log.warn("Model answered without calling a tool, using the deterministic answer");
+                } else if (AnswerGuard.contradicts(answer, order.getStatus())) {
+                    fallbackReason = "contradicts_status";
                     log.warn("Model named a status other than {}, using the deterministic answer", order.getStatus());
-                } else if (!used.isEmpty()) {
+                } else {
                     return new SupportAnswer(orderId, order.getStatus().name(), classification, answer, "llm",
-                            List.copyOf(used));
+                            List.copyOf(used), null);
                 }
-                log.warn("Model answered without calling a tool, using the deterministic answer");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+                fallbackReason = "interrupted";
                 log.warn("LLM call interrupted");
+            } catch (LlmClient.LlmException e) {
+                fallbackReason = e.reason();
+                log.warn("LLM unavailable ({}), using the deterministic answer: {}", e.reason(), e.getMessage());
             } catch (IOException | RuntimeException e) {
-                log.warn("LLM unavailable, using the deterministic answer: {}", e.getMessage());
+                fallbackReason = "error";
+                log.warn("LLM failed, using the deterministic answer: {}", e.toString());
             }
         }
         return new SupportAnswer(orderId, order.getStatus().name(), classification,
-                compose(order, classification), "deterministic", SupportTools.NAMES);
+                compose(order, classification), "deterministic", SupportTools.NAMES, fallbackReason);
     }
 
     private Object run(String tool, Order order) {

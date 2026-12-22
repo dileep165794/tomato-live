@@ -95,7 +95,7 @@ class LlmClientTest {
         assertEquals("low", bodies.get(0).path("generationConfig").path("thinkingConfig").path("thinkingLevel").asText());
         assertEquals("test-key-not-real", keyHeader.get());
         assertFalse(requestedPath.get().contains("test-key"), "the key must never be in the URL");
-        assertTrue(requestedPath.get().contains("gemini-3.8-flash:generateContent"));
+        assertTrue(requestedPath.get().contains("gemini-3.5-flash-lite:generateContent"));
         // the model's function call is echoed back with our result
         assertEquals("get_order_details", bodies.get(1).path("contents").get(2).path("parts").get(0)
                 .path("functionResponse").path("name").asText());

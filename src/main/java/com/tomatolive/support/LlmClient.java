@@ -172,7 +172,7 @@ public class LlmClient {
             body.putObject("generationConfig").putObject("thinkingConfig").put("thinkingLevel", thinkingLevel);
         }
         String url = base("https://generativelanguage.googleapis.com") + "/v1beta/models/"
-                + (model.isEmpty() ? "gemini-3.8-flash" : model) + ":generateContent";
+                + (model.isEmpty() ? "gemini-3.5-flash-lite" : model) + ":generateContent";
 
         for (int turn = 0; turn < MAX_TURNS; turn++) {
             JsonNode response;

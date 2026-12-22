@@ -11,7 +11,8 @@ import java.util.UUID;
 
 @Component
 public class DispatchQueue {
-    private static final long RETRY_DELAY_MILLIS = 2000;
+    /** Waits between dispatch attempts for an order nobody can take: quick at first, then slow. */
+    private static final long[] RETRY_DELAYS_MILLIS = {2000, 2000, 4000, 4000, 8000, 8000, 15000, 15000, 30000};
 
     private final StringRedisTemplate redis;
     private final RedisScript<Long> promoteRetriesScript;
@@ -32,9 +33,19 @@ public class DispatchQueue {
         return id == null ? null : UUID.fromString(id);
     }
 
+    static long retryDelayMillis(long attempt) {
+        return RETRY_DELAYS_MILLIS[(int) Math.min(Math.max(attempt, 1) - 1, RETRY_DELAYS_MILLIS.length - 1)];
+    }
+
     public void retryLater(UUID orderId) {
+        Long attempt = redis.opsForHash().increment(RedisKeys.DISPATCH_ATTEMPTS, orderId.toString(), 1);
         redis.opsForZSet().add(RedisKeys.DISPATCH_RETRY, orderId.toString(),
-                System.currentTimeMillis() + RETRY_DELAY_MILLIS);
+                System.currentTimeMillis() + retryDelayMillis(attempt == null ? 1 : attempt));
+    }
+
+    /** A rider was found, so the next time the order needs one the retries start fast again. */
+    public void resetAttempts(UUID orderId) {
+        redis.opsForHash().delete(RedisKeys.DISPATCH_ATTEMPTS, orderId.toString());
     }
 
     public boolean awaitingRetry(UUID orderId) {
@@ -50,6 +61,7 @@ public class DispatchQueue {
     public void done(UUID orderId) {
         redis.opsForSet().remove(RedisKeys.DISPATCH_WAITING, orderId.toString());
         redis.opsForZSet().remove(RedisKeys.DISPATCH_RETRY, orderId.toString());
+        resetAttempts(orderId);
     }
 
     public long waitingCount() { return orZero(redis.opsForSet().size(RedisKeys.DISPATCH_WAITING)); }

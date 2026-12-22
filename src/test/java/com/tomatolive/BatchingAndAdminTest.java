@@ -9,6 +9,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class BatchingAndAdminTest extends ApiHarness {
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private String readyOrderTo(Actors a, double dropLat, double dropLng) {
         Response r = send("POST", "/api/orders", a.customer().token(), Map.of("restaurant_id", a.restaurant().id(),
@@ -79,5 +81,58 @@ class BatchingAndAdminTest extends ApiHarness {
                 Map.of("username", "demo-customer", "password", "test-demo-password"));
         check(ok, 200);
         assertEquals("CUSTOMER", ok.body().path("role").asText());
+    }
+
+    @Test
+    void sameIdempotencyKeyForTwoCustomersGivesTwoOrders() {
+        Actors a = actors(Area.random(), 0, 2);
+        Actors b = actors(Area.random(), 0, 2);
+        String key = "shared-key-" + UUID.randomUUID();
+        Response first = send("POST", "/api/orders", a.customer().token(),
+                Map.of("restaurant_id", a.restaurant().id(), "total", 10), Map.of("Idempotency-Key", key));
+        Response other = send("POST", "/api/orders", b.customer().token(),
+                Map.of("restaurant_id", b.restaurant().id(), "total", 10), Map.of("Idempotency-Key", key));
+        Response again = send("POST", "/api/orders", a.customer().token(),
+                Map.of("restaurant_id", a.restaurant().id(), "total", 10), Map.of("Idempotency-Key", key));
+        check(first, 201);
+        check(other, 201);
+        check(again, 200);
+        assertEquals(first.body().path("id").asText(), again.body().path("id").asText());
+        assertEquals(false, first.body().path("id").asText().equals(other.body().path("id").asText()));
+    }
+
+    @Test
+    void malformedOrderBodiesAreClientErrorsNotCrashes() {
+        Actors a = actors(Area.random(), 0, 2);
+        Map<String, String> key = Map.of("Idempotency-Key", UUID.randomUUID().toString());
+        String nullItem = "{\"restaurant_id\":\"" + a.restaurant().id() + "\",\"items\":[null]}";
+        check(send("POST", "/api/orders", a.customer().token(), nullItem, key), 400);
+        String halfPoint = "{\"restaurant_id\":\"" + a.restaurant().id() + "\",\"total\":5,\"pickup_lat\":10}";
+        check(send("POST", "/api/orders", a.customer().token(), halfPoint,
+                Map.of("Idempotency-Key", UUID.randomUUID().toString())), 400);
+        Response missing = send("POST", "/api/orders", a.customer().token(), "{}",
+                Map.of("Idempotency-Key", UUID.randomUUID().toString()));
+        check(missing, 400);
+        assertEquals(true, missing.body().path("error").path("details").has("restaurant_id"));
+    }
+
+    @Test
+    void anOrderNobodyTakesForHoursIsAbandonedNotRetriedForever() {
+        Area area = Area.random();
+        Actors a = actors(area, 0, 2);
+        String orderId = readyOrder(a);
+        jdbc.update("UPDATE orders SET ready_at = now() - interval '3 hours' WHERE id = ?::uuid", orderId);
+        await(() -> jdbc.queryForObject("SELECT count(*) FROM order_events WHERE order_id = ?::uuid "
+                + "AND event_type = 'DISPATCH_ABANDONED'", Integer.class, orderId) > 0 ? Boolean.TRUE : null, 30);
+    }
+
+    @Test
+    void testActorsCanBePlacedNextToThePolesAndTheDateLine() {
+        for (int i = 0; i < 30; i++) {
+            check(post("/api/eval/actors", null, Map.of("riders", 5, "restaurants", 1, "customers", 1,
+                    "near", Map.of("lat", 85.0, "lng", 179.99), "rider_capacity", 2)), 200);
+            check(post("/api/eval/actors", null, Map.of("riders", 5, "restaurants", 1, "customers", 1,
+                    "near", Map.of("lat", -84.9, "lng", -179.99), "rider_capacity", 2)), 200);
+        }
     }
 }

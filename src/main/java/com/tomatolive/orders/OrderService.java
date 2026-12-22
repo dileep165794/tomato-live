@@ -51,35 +51,29 @@ public class OrderService {
         if (key.isBlank() || key.length() > 200) {
             throw ApiException.badRequest("Idempotency-Key must be 1 to 200 characters");
         }
-        Order existing = orders.findByIdempotencyKey(key).orElse(null);
-        if (existing != null) {
-            return replay(user, existing);
+        UUID customerId = user.role() == Role.CUSTOMER ? user.id() : request.customerId();
+        if (customerId == null) {
+            throw ApiException.badRequest("customer_id is required when an admin creates an order");
         }
-        Order order = build(user, key, request);
+        // The key is scoped to the customer, so it can never reveal another customer's order.
+        Order existing = orders.findByCustomerIdAndIdempotencyKey(customerId, key).orElse(null);
+        if (existing != null) {
+            return new Created(existing, true);
+        }
+        Order order = build(customerId, key, request);
         try {
             tx.executeWithoutResult(status -> {
                 orders.saveAndFlush(order);
                 events.save(new OrderEvent(order.getId(), "ORDER_PLACED", Map.of()));
             });
         } catch (DataIntegrityViolationException e) {
-            Order winner = orders.findByIdempotencyKey(key).orElseThrow(() -> e);
-            return replay(user, winner);
+            Order winner = orders.findByCustomerIdAndIdempotencyKey(customerId, key).orElseThrow(() -> e);
+            return new Created(winner, true);
         }
         return new Created(order, false);
     }
 
-    private Created replay(AuthUser user, Order existing) {
-        if (!user.isAdmin() && !existing.getCustomerId().equals(user.id())) {
-            throw ApiException.conflict("IDEMPOTENCY_KEY_REUSED", "Idempotency-Key belongs to another customer");
-        }
-        return new Created(existing, true);
-    }
-
-    private Order build(AuthUser user, String key, OrderDtos.CreateOrderRequest r) {
-        UUID customerId = user.role() == Role.CUSTOMER ? user.id() : r.customerId();
-        if (customerId == null) {
-            throw ApiException.badRequest("customer_id is required when an admin creates an order");
-        }
+    private Order build(UUID customerId, String key, OrderDtos.CreateOrderRequest r) {
         User customer = users.findById(customerId).filter(u -> u.getRole() == Role.CUSTOMER)
                 .orElseThrow(() -> ApiException.notFound("Customer"));
         User restaurant = users.findById(r.restaurantId()).filter(u -> u.getRole() == Role.RESTAURANT)
@@ -87,12 +81,18 @@ public class OrderService {
         double[] pickup = point("pickup", r.pickupLat(), r.pickupLng(), restaurant);
         double[] dropoff = point("dropoff", r.dropoffLat(), r.dropoffLng(), customer);
         List<Map<String, Object>> items = r.items() == null ? List.of() : r.items();
+        if (items.stream().anyMatch(java.util.Objects::isNull)) {
+            throw ApiException.badRequest("items must not contain null entries");
+        }
         BigDecimal total = r.total() != null ? r.total() : sum(items);
         return new Order(key, customerId, restaurant.getId(), total.setScale(2, RoundingMode.HALF_UP),
                 pickup[0], pickup[1], dropoff[0], dropoff[1], items);
     }
 
     private static double[] point(String name, Double lat, Double lng, User fallback) {
+        if ((lat == null) != (lng == null)) {
+            throw ApiException.badRequest("Give both " + name + "_lat and " + name + "_lng, or neither");
+        }
         Double a = lat != null ? lat : fallback.getLat();
         Double b = lng != null ? lng : fallback.getLng();
         if (a == null || b == null || !Geo.validPosition(a, b)) {

@@ -65,9 +65,10 @@ public class EvalController {
             ThreadLocalRandom random = ThreadLocalRandom.current();
             double meters = random.nextDouble(100, 800);
             double bearing = random.nextDouble(0, 2 * Math.PI);
-            double lat = near.lat() + meters * Math.cos(bearing) / 111_320.0;
-            double lng = near.lng() + meters * Math.sin(bearing)
-                    / (111_320.0 * Math.max(0.01, Math.cos(Math.toRadians(near.lat()))));
+            // Clamp, because near the poles or the date line the offset can leave the valid map range.
+            double lat = Math.max(-85.0, Math.min(85.0, near.lat() + meters * Math.cos(bearing) / 111_320.0));
+            double lng = Math.max(-180.0, Math.min(180.0, near.lng() + meters * Math.sin(bearing)
+                    / (111_320.0 * Math.max(0.01, Math.cos(Math.toRadians(near.lat()))))));
             batch.add(new User(role, role.name().toLowerCase() + "-" + (i + 1), lat, lng, capacity));
         }
         List<Actor> actors = new ArrayList<>(count);

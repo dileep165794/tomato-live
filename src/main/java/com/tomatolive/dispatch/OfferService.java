@@ -59,7 +59,7 @@ public class OfferService {
         // and then deadlock while cancelling each other's.
         orders.lockById(orderId).orElseThrow(OfferService::unavailable);
 
-        if (offers.accept(offerId, riderId) == 0) {
+        if (offers.accept(offerId, riderId, Instant.now()) == 0) {
             throw unavailable();
         }
         if (orders.assignRider(orderId, riderId) == 0) {

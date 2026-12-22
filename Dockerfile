@@ -11,4 +11,6 @@ RUN useradd --system --uid 10001 tomato
 COPY --from=build /app/target/tomato-live.jar app.jar
 USER tomato
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+# Small fixed heap: hosts bill by memory, and this app needs about 150 MB of it. Override with JAVA_OPTS.
+ENV JAVA_OPTS="-XX:+UseSerialGC -Xms64m -Xmx400m -XX:MaxMetaspaceSize=160m -Xss512k"
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]

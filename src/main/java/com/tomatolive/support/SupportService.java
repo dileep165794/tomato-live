@@ -54,7 +54,9 @@ public class SupportService {
                     used.add(name);
                     return run(name, order);
                 });
-                if (!used.isEmpty()) {
+                if (!used.isEmpty() && AnswerGuard.contradicts(answer, order.getStatus())) {
+                    log.warn("Model named a status other than {}, using the deterministic answer", order.getStatus());
+                } else if (!used.isEmpty()) {
                     return new SupportAnswer(orderId, order.getStatus().name(), classification, answer, "llm",
                             List.copyOf(used));
                 }

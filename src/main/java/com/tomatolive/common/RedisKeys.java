@@ -8,6 +8,7 @@ public final class RedisKeys {
     public static final String DISPATCH_QUEUE = "dispatch:queue";
     public static final String DISPATCH_RETRY = "dispatch:retry";
     public static final String DISPATCH_WAITING = "dispatch:waiting";
+    public static final String DISPATCH_ATTEMPTS = "dispatch:attempts";
     public static final String TRACK_PREFIX = "order:track:";
 
     private RedisKeys() {}

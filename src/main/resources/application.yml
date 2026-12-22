@@ -60,6 +60,7 @@ app:
     offer-ttl-seconds: 30
     batch-radius-km: 1.5
     batch-dropoff-radius-km: 3
+    max-wait-minutes: 120
   llm:
     api-key: ${LLM_API_KEY:}
     model: ${LLM_MODEL:}

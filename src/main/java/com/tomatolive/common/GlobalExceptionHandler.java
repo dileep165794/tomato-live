@@ -41,7 +41,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ErrorResponse> invalid(MethodArgumentNotValidException e) {
         Map<String, Object> details = new LinkedHashMap<>();
-        e.getBindingResult().getFieldErrors().forEach(f -> details.put(f.getField(), String.valueOf(f.getDefaultMessage())));
+        e.getBindingResult().getFieldErrors().forEach(f -> details.put(f.getField().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(), String.valueOf(f.getDefaultMessage())));
         return build(400, "VALIDATION_ERROR", "Request validation failed", details);
     }
 

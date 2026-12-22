@@ -133,7 +133,7 @@ deadlock in step 4. All writers lock in the order order -> offer -> rider. The `
 
 ### 2. What happens to an accept after the timeout?
 
-It gets 409 `OFFER_EXPIRED_OR_INVALID`. The accept compares `expires_at` with `clock_timestamp()` itself, so it
+It gets 409 `OFFER_EXPIRED_OR_INVALID`. The accept compares `expires_at` with the current time itself (read after the order lock is taken, on the same clock that wrote `expires_at`), so it
 does not matter whether the 1s sweeper has run yet, or how long the request waited for a lock. The sweeper marks
 the offer `EXPIRED`, records `OFFER_EXPIRED` and re-queues the order; that rider is not offered it again.
 
@@ -150,13 +150,16 @@ Redis Cluster.
 | Topic | Choice |
 |---|---|
 | Order create body | `restaurant_id` (required), `total` or priced `items`, optional `customer_id` (admin), `pickup_lat/lng`, `dropoff_lat/lng`. Points default to the restaurant's and customer's location. |
-| New order status code | 201; a repeated Idempotency-Key returns 200. A key owned by another customer returns 409 instead of leaking the order. |
+| New order status code | 201; a repeated Idempotency-Key returns 200. The key is scoped to the customer, so another customer reusing the same key gets their own order. |
 | Who may cancel | Owning customer, owning restaurant, admin. |
 | Payment amount differs from total | Order is still marked PAID as specified; the mismatch is logged and stored in `order_events`. |
 | DB timestamps | `TIMESTAMPTZ`, so expiry comparisons do not depend on session time zone. |
 | Dispatch search | 20 nearest per radius; if all 20 are ineligible it looks further so the order is not starved. |
 | Batching | A rider gets a second order only if nothing is picked up, pickups are within 1.5 km and dropoffs within 3 km. Checked when offering and again on accept (409 `BATCH_NOT_COMPATIBLE`). |
 | Surge-aware assignment | When waiting orders outnumber online riders, a rider who can batch the order is preferred over a nearer idle one. |
+| Orders nobody can take | Retried after 2s, 2s, 4s, 4s, 8s, 8s, 15s, 15s, then every 30s. After 120 minutes (`app.dispatch.max-wait-minutes`) the order is left alone and gets a `DISPATCH_ABANDONED` event. |
+| Offers and capacity | An offer does not reserve capacity: the accept is the guard. Under a rider shortage this causes extra refused offers (wasted work, not wrong results). |
+| Memory | The container runs a 400 MB heap by default (`JAVA_OPTS`), about 450 MB in total at rest. |
 | Rider cannot take an offer | An accept refused for capacity or route releases the offer at once, and the order goes to another rider. |
 | Admin token | Set `ADMIN_SECRET` (16+ characters), then `POST /api/auth/admin-token` with header `X-Admin-Secret`. Disabled when unset. |
 | `/api/metrics/dispatch` | Public, aggregate numbers only. |

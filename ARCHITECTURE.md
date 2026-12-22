@@ -63,6 +63,9 @@ and `order:track:<id>` channels.
 | SSE, not WebSocket | Updates only flow to the customer | No client-to-server messages on the stream |
 | ETA from straight-line distance at 25 km/h | No map service needed | Ignores roads and traffic |
 | Batching by pickup and dropoff distance | Predictable and cheap | Not true route planning |
+| Offers do not reserve rider capacity | Simple, and the accept stays the single guard | Under a rider shortage many offers are refused and re-made (wasted work, not wrong results) |
+| Retry backoff, then give up after 2 hours | Stuck orders cannot keep the system busy forever (measured: 293 to 5 database transactions per second when idle) | An order with no rider for 2 hours is no longer searched for |
+| One JVM clock for offer timing | Expiry is written and checked on the same clock, so server skew cannot let a late accept in | Several app instances would rely on synchronised clocks |
 | One deployable | Easy to run and explain | Parts cannot be scaled separately |
 
 ## Scaling

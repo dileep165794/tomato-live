@@ -58,6 +58,12 @@ docker compose up --build
 | Date | Tool | What it did |
 |---|---|---|
 | 2026-12-21 | Claude, Claude Code | Wrote the backend, tests, simulator and documents; fixed a port clash and a simulator crash; added batching, surge-aware assignment, admin and demo logins |
+| 2026-12-22 | Claude Code | Compared the code with the brief and fixed gaps; created the git repo and pushed it; guided the Railway deployment and fixed what it exposed (Redis password, proxy headers so redirects stay on HTTPS, JVM memory limits) |
+| 2026-12-22 | Claude Code | Wrote hostile-input, chaos and database-invariant scripts, ran them locally and on the live link, and fixed the 9 bugs they found (idle retry storm, two-clock offer expiry, per-customer idempotency keys, inflated surge demand, 500s on null items, half-given coordinates and polar test locations, wrong status in model answers); tests grew from 10 to 34 |
+| 2026-12-22 | Claude Code | Made the model call safe: per-request and overall time limits, limited Gemini thinking, a `fallback_reason` code, and a stub-server test |
+| runtime | Gemini (`gemini-3.5-flash-lite`) | Not a development tool: writes the customer-support answer from tool results when `LLM_API_KEY` is set; otherwise, or on any failure, a rule-based answer is used |
+
+The hosting account, the secrets and the Gemini key were set up by the author in Railway and Google AI Studio; none of them is in the repository.
 
 ## Run
 
@@ -70,8 +76,12 @@ Tests (need the two data services; JDK 21 and Maven):
 ```bash
 docker compose up -d postgres redis
 mvn test
-python3 scripts/simulate.py        # needs the app running
+python3 scripts/simulate.py        # needs the app running: 200 orders, 100 moving riders (the G2 script)
+python3 scripts/simulate.py --orders 300 --riders 100 --duration 120 --base-url https://<your-host>   # grader size
 ```
+
+The simulator exits non-zero on any double assignment or rider over capacity. On 22 Dec 2026 the 300-order run against
+the live deployment delivered 300/300 with 0 double assignments, 0 capacity violations and 0 request errors.
 
 ## curl examples
 

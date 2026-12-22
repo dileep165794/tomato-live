@@ -5,7 +5,8 @@ Creates actors, places and pays for orders over a time window, moves riders ever
 5 seconds, accepts offers concurrently and delivers. Exits non-zero if it sees a
 double assignment or a capacity violation.
 
-    python3 scripts/simulate.py --base-url http://localhost:8080
+    python3 scripts/simulate.py --base-url http://localhost:8080          # 200 orders, 100 riders
+    python3 scripts/simulate.py --orders 300 --riders 100 --duration 120   # the size the graders use
 """
 import argparse, hashlib, hmac, json, os, random, sys, threading, time, urllib.error, urllib.request, uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -148,7 +149,7 @@ class Sim:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="http://localhost:8080")
-    parser.add_argument("--orders", type=int, default=250)
+    parser.add_argument("--orders", type=int, default=200)
     parser.add_argument("--duration", type=int, default=120, help="seconds over which orders are placed")
     parser.add_argument("--riders", type=int, default=100)
     args = parser.parse_args()

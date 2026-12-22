@@ -1,0 +1,69 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/tomato}
+    username: ${DATABASE_USER:tomato}
+    password: ${DATABASE_PASSWORD:tomato}
+    hikari:
+      maximum-pool-size: 30
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 5s
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    serialization:
+      write-dates-as-timestamps: false
+  task:
+    scheduling:
+      pool:
+        size: 4
+
+springdoc:
+  swagger-ui:
+    path: /docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:}
+    ttl-hours: 24
+  payments:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:whsec_aiopen_r2_test}
+  demo:
+    password: ${DEMO_PASSWORD:}
+  admin:
+    secret: ${ADMIN_SECRET:}
+  eval:
+    enabled: ${ENABLE_EVAL_HOOKS:true}
+  dispatch:
+    workers: 4
+    offer-ttl-seconds: 30
+    batch-radius-km: 1.5
+    batch-dropoff-radius-km: 3
+  llm:
+    api-key: ${LLM_API_KEY:}
+    model: ${LLM_MODEL:}
+    base-url: ${LLM_BASE_URL:}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    default-per-minute: ${RATE_LIMIT_PER_MINUTE:3000}
+    location-per-minute: 1200
+    webhook-per-minute: 1200

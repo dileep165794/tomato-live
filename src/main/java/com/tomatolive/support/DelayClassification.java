@@ -1,0 +1,6 @@
+package com.tomatolive.support;
+
+public enum DelayClassification {
+    PAYMENT_PENDING, RESTAURANT_ACCEPT_DELAY, RESTAURANT_PREP_DELAY, RIDER_OFFER_TIMEOUT,
+    NO_RIDER_AVAILABLE, TRANSIT_DELAY, ON_TIME
+}

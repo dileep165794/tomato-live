@@ -1,6 +1,7 @@
 server:
   port: ${PORT:8080}
   shutdown: graceful
+  forward-headers-strategy: framework  # trust X-Forwarded-Proto from the hosting proxy
 
 spring:
   datasource:
@@ -34,7 +35,7 @@ spring:
 
 springdoc:
   swagger-ui:
-    path: /docs
+    path: /swagger-ui.html
 
 management:
   endpoints:

@@ -12,4 +12,10 @@ public class HomeController {
     String home() {
         return "redirect:/docs";
     }
+
+    /** Handled here, not by springdoc, because its own redirect ignores the proxy's X-Forwarded headers. */
+    @GetMapping("/docs")
+    String docs() {
+        return "redirect:/swagger-ui/index.html";
+    }
 }
